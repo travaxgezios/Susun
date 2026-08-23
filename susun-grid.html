@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Susun — Photo Grid Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#fdf5e6;
+    --ink:#141112;
+    --pink:#ff4d94;
+    --blue:#3d5aff;
+    --lime:#d4ff3f;
+    --orange:#ff8a3d;
+    --white:#ffffff;
+    --border-w:3px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;background:var(--cream);color:var(--ink);}
+  body{font-family:'Space Grotesk',sans-serif;min-height:100vh;overflow-x:hidden;position:relative;}
+  @media (prefers-reduced-motion: reduce){*{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important;}}
+
+  .bg-shapes{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+  .shape{position:absolute;border:var(--border-w) solid var(--ink);opacity:0.9;}
+  .shape.s1{width:120px;height:120px;background:var(--lime);border-radius:50%;top:-40px;right:-40px;transform:rotate(12deg);}
+  .shape.s2{width:80px;height:80px;background:var(--pink);top:65%;left:-32px;transform:rotate(-8deg);}
+  .shape.s3{width:55px;height:55px;background:var(--blue);border-radius:50%;bottom:6%;right:6%;}
+
+  .wrap{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:26px 18px 50px;}
+
+  .topbar{width:100%;max-width:460px;display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand-mark{
+    width:38px;height:38px;background:var(--ink);border:var(--border-w) solid var(--ink);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:3px 3px 0 var(--blue);
+  }
+  .brand-mark svg{width:19px;height:19px;}
+  .brand-name{font-weight:800;font-size:19px;letter-spacing:-0.02em;}
+  .badge{
+    font-family:'JetBrains Mono',monospace;font-size:9.5px;font-weight:700;
+    background:var(--lime);border:2px solid var(--ink);padding:3px 7px;transform:rotate(-3deg);
+  }
+
+  .hero{width:100%;max-width:460px;text-align:left;margin-bottom:22px;}
+  h1{font-weight:800;font-size:30px;line-height:1.1;letter-spacing:-0.02em;margin:0 0 10px;}
+  h1 .hl{background:var(--lime);padding:0 6px;box-shadow:3px 3px 0 var(--ink);display:inline-block;transform:rotate(-1.2deg);}
+  .hero p{margin:0;font-size:13px;line-height:1.6;color:#4a4247;max-width:340px;font-weight:500;}
+
+  .card{
+    width:100%;max-width:460px;background:var(--white);
+    border:var(--border-w) solid var(--ink);padding:18px;
+    box-shadow:7px 7px 0 var(--ink);margin-bottom:18px;
+  }
+  .field-label{
+    font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;
+    letter-spacing:0.04em;text-transform:uppercase;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;
+  }
+
+  /* upload dropzone */
+  .dropzone{
+    border:2.5px dashed var(--ink);background:var(--cream);padding:26px 16px;
+    text-align:center;cursor:pointer;transition:background .15s;
+  }
+  .dropzone.drag{background:var(--lime);}
+  .dropzone svg{width:26px;height:26px;margin-bottom:8px;}
+  .dropzone p{margin:0;font-size:12px;font-weight:600;color:#4a4247;}
+  .dropzone p b{color:var(--ink);}
+  input[type=file]{display:none;}
+
+  /* thumbnail list */
+  .thumb-list{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+  .thumb-row{
+    display:flex;align-items:center;gap:10px;border:2.5px solid var(--ink);padding:6px;background:var(--white);
+  }
+  .thumb-row img{width:42px;height:42px;object-fit:cover;border:2px solid var(--ink);flex-shrink:0;}
+  .thumb-idx{
+    font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;
+    background:var(--orange);border:2px solid var(--ink);width:20px;height:20px;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .thumb-name{flex:1;font-size:10.5px;font-family:'JetBrains Mono',monospace;font-weight:600;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+  .thumb-actions{display:flex;gap:4px;flex-shrink:0;}
+  .mini-btn{
+    width:24px;height:24px;border:2px solid var(--ink);background:var(--white);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;font-weight:800;
+  }
+  .mini-btn:active{transform:translate(1px,1px);}
+  .mini-btn.del{background:var(--pink);color:var(--white);}
+
+  .opt-block{margin-top:16px;}
+  .stepper{display:flex;align-items:center;gap:10px;}
+  .step-btn{
+    width:34px;height:34px;border:2.5px solid var(--ink);background:var(--blue);color:var(--white);
+    font-weight:800;font-size:16px;cursor:pointer;flex-shrink:0;
+  }
+  .step-btn:active{transform:translate(1px,1px);}
+  .step-val{
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px;
+    border:2.5px solid var(--ink);padding:6px 16px;min-width:44px;text-align:center;background:var(--cream);
+  }
+  .tab-row{display:flex;gap:7px;flex-wrap:wrap;}
+  .tab{
+    padding:7px 12px;border:2.5px solid var(--ink);color:var(--ink);font-size:11px;font-weight:700;
+    cursor:pointer;background:var(--white);font-family:'JetBrains Mono',monospace;
+  }
+  .tab.active{background:var(--orange);box-shadow:3px 3px 0 var(--ink);transform:translate(-1px,-1px);}
+
+  .go-btn{
+    width:100%;margin-top:20px;padding:15px;border:var(--border-w) solid var(--ink);
+    background:var(--pink);color:var(--white);font-weight:800;font-size:14px;letter-spacing:-0.01em;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px;
+    box-shadow:5px 5px 0 var(--ink);transition:transform .12s, box-shadow .12s;font-family:'Space Grotesk';
+  }
+  .go-btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink);}
+  .go-btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  .result{width:100%;max-width:460px;}
+  .status-line{
+    display:flex;align-items:center;gap:8px;font-family:'JetBrains Mono',monospace;font-weight:600;
+    font-size:11.5px;padding:2px 4px 14px;min-height:18px;color:#4a4247;
+  }
+  .status-dot{width:9px;height:9px;border:2px solid var(--ink);background:var(--cream);flex-shrink:0;}
+  .status-dot.ok{background:var(--lime);}
+  .status-dot.err{background:var(--pink);}
+
+  .preview-card{
+    background:var(--white);border:var(--border-w) solid var(--ink);padding:12px;
+    display:none;box-shadow:7px 7px 0 var(--ink);margin-bottom:16px;
+  }
+  .preview-card.show{display:block;}
+  .preview-card canvas{width:100%;height:auto;display:block;border:2px solid var(--ink);}
+
+  .download-btn{
+    width:100%;padding:14px;border:var(--border-w) solid var(--ink);margin-top:12px;
+    background:var(--blue);color:var(--white);font-weight:800;font-size:13.5px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    box-shadow:5px 5px 0 var(--ink);transition:transform .12s, box-shadow .12s;font-family:'Space Grotesk';
+  }
+  .download-btn:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink);}
+  .download-btn svg{width:15px;height:15px;}
+
+  .empty-hint{
+    text-align:center;padding:26px 20px;color:#8a8188;font-weight:600;
+    font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.8;
+    border:2.5px dashed var(--ink);background:rgba(255,255,255,0.4);
+  }
+
+  footer{max-width:460px;width:100%;text-align:center;margin-top:26px;color:#8a8188;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace;line-height:1.8;}
+</style>
+</head>
+<body>
+
+<div class="bg-shapes">
+  <div class="shape s1"></div>
+  <div class="shape s2"></div>
+  <div class="shape s3"></div>
+</div>
+
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      </div>
+      <div class="brand-name">Susun</div>
+    </div>
+    <div class="badge">GRID MAKER</div>
+  </div>
+
+  <div class="hero">
+    <h1>Gabung banyak foto<br>jadi <span class="hl">satu gambar rapi.</span></h1>
+    <p>Upload beberapa foto (bukti transaksi, screenshot, dll), atur urutan & jumlah kolom, lalu unduh sebagai satu gambar grid.</p>
+  </div>
+
+  <div class="card">
+    <div class="field-label">Upload Foto</div>
+    <div class="dropzone" id="dropzone">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#141112" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+      <p><b>Ketuk untuk pilih foto</b><br>atau drag & drop di sini</p>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+
+    <div class="thumb-list" id="thumbList"></div>
+
+    <div class="opt-block">
+      <div class="field-label">Jumlah Kolom</div>
+      <div class="stepper">
+        <button class="step-btn" id="colMinus">−</button>
+        <div class="step-val" id="colVal">3</div>
+        <button class="step-btn" id="colPlus">+</button>
+      </div>
+    </div>
+
+    <div class="opt-block">
+      <div class="field-label">Jarak Antar Foto</div>
+      <div class="tab-row" id="gapRow">
+        <div class="tab" data-gap="0">Tanpa Jarak</div>
+        <div class="tab active" data-gap="8">Tipis</div>
+        <div class="tab" data-gap="20">Lebar</div>
+      </div>
+    </div>
+
+    <button class="go-btn" id="goBtn" disabled>Susun Jadi Satu Gambar →</button>
+  </div>
+
+  <div class="result">
+    <div class="status-line" id="statusLine"></div>
+
+    <div class="preview-card" id="previewCard">
+      <canvas id="canvas"></canvas>
+      <a href="#" class="download-btn" id="downloadBtn" download="susun-grid.png">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>
+        Unduh Gambar
+      </a>
+    </div>
+
+    <div class="empty-hint" id="emptyHint">Belum ada foto diupload.<br>Upload beberapa foto dulu di atas.</div>
+  </div>
+
+  <footer>Semua proses di browser kamu sendiri — foto tidak diupload ke server mana pun.</footer>
+
+</div>
+
+<script>
+let photos = []; // {file, url, id}
+let colCount = 3;
+let gap = 8;
+
+const fileInput = document.getElementById('fileInput');
+const dropzone = document.getElementById('dropzone');
+const thumbList = document.getElementById('thumbList');
+const goBtn = document.getElementById('goBtn');
+const colVal = document.getElementById('colVal');
+const emptyHint = document.getElementById('emptyHint');
+const previewCard = document.getElementById('previewCard');
+const statusLine = document.getElementById('statusLine');
+
+dropzone.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', (e)=> addFiles(e.target.files));
+
+['dragover','dragenter'].forEach(evt=>{
+  dropzone.addEventListener(evt, (e)=>{ e.preventDefault(); dropzone.classList.add('drag'); });
+});
+['dragleave','drop'].forEach(evt=>{
+  dropzone.addEventListener(evt, (e)=>{ e.preventDefault(); dropzone.classList.remove('drag'); });
+});
+dropzone.addEventListener('drop', (e)=>{
+  if(e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+});
+
+function addFiles(fileList){
+  Array.from(fileList).forEach(file=>{
+    if(!file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    photos.push({ file, url, id: Date.now()+Math.random() });
+  });
+  renderThumbs();
+}
+
+function renderThumbs(){
+  thumbList.innerHTML = '';
+  photos.forEach((p, i)=>{
+    const row = document.createElement('div');
+    row.className = 'thumb-row';
+    row.innerHTML = `
+      <div class="thumb-idx">${i+1}</div>
+      <img src="${p.url}" alt="">
+      <div class="thumb-name">${p.file.name}</div>
+      <div class="thumb-actions">
+        <div class="mini-btn" data-act="up" data-i="${i}">↑</div>
+        <div class="mini-btn" data-act="down" data-i="${i}">↓</div>
+        <div class="mini-btn del" data-act="del" data-i="${i}">✕</div>
+      </div>
+    `;
+    thumbList.appendChild(row);
+  });
+  goBtn.disabled = photos.length === 0;
+  previewCard.classList.remove('show');
+  emptyHint.style.display = photos.length ? 'none' : 'block';
+  statusLine.innerHTML = '';
+  colVal.textContent = colCount;
+}
+
+thumbList.addEventListener('click', (e)=>{
+  const btn = e.target.closest('.mini-btn'); if(!btn) return;
+  const i = parseInt(btn.dataset.i);
+  const act = btn.dataset.act;
+  if(act === 'del'){ photos.splice(i,1); }
+  else if(act === 'up' && i > 0){ [photos[i-1],photos[i]] = [photos[i],photos[i-1]]; }
+  else if(act === 'down' && i < photos.length-1){ [photos[i+1],photos[i]] = [photos[i],photos[i+1]]; }
+  renderThumbs();
+});
+
+document.getElementById('colMinus').addEventListener('click', ()=>{
+  if(colCount > 1) colCount--;
+  colVal.textContent = colCount;
+});
+document.getElementById('colPlus').addEventListener('click', ()=>{
+  colCount++;
+  colVal.textContent = colCount;
+});
+
+document.getElementById('gapRow').addEventListener('click', (e)=>{
+  const opt = e.target.closest('.tab'); if(!opt) return;
+  document.querySelectorAll('#gapRow .tab').forEach(o=>o.classList.remove('active'));
+  opt.classList.add('active');
+  gap = parseInt(opt.dataset.gap);
+});
+
+function loadImage(url){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.onload = ()=> resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+goBtn.addEventListener('click', async ()=>{
+  if(photos.length === 0) return;
+  goBtn.disabled = true;
+  statusLine.innerHTML = '<span class="status-dot"></span>Menyusun gambar…';
+
+  try{
+    const imgs = await Promise.all(photos.map(p=>loadImage(p.url)));
+    const cols = Math.min(colCount, photos.length);
+    const rows = Math.ceil(photos.length / cols);
+    const cellSize = 480;
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = cols * cellSize + (cols+1) * gap;
+    canvas.height = rows * cellSize + (rows+1) * gap;
+
+    ctx.fillStyle = '#141112';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    imgs.forEach((img, i)=>{
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = gap + col * (cellSize + gap);
+      const y = gap + row * (cellSize + gap);
+
+      // cover-fit crop
+      const scale = Math.max(cellSize / img.width, cellSize / img.height);
+      const sw = cellSize / scale;
+      const sh = cellSize / scale;
+      const sx = (img.width - sw) / 2;
+      const sy = (img.height - sh) / 2;
+
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, cellSize, cellSize);
+    });
+
+    previewCard.classList.add('show');
+    statusLine.innerHTML = '<span class="status-dot ok"></span>Gambar siap diunduh.';
+
+    const dataUrl = canvas.toDataURL('image/png');
+    document.getElementById('downloadBtn').href = dataUrl;
+
+  }catch(err){
+    statusLine.innerHTML = '<span class="status-dot err"></span>Gagal menyusun gambar. Coba lagi.';
+  }finally{
+    goBtn.disabled = false;
+  }
+});
+</script>
+
+</body>
+</html>
