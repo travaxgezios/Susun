@@ -89,6 +89,34 @@
   }
   .mini-btn:active{transform:translate(1px,1px);}
   .mini-btn.del{background:var(--pink);color:var(--white);}
+  .mini-btn.edit{background:var(--blue);color:var(--white);font-size:12px;}
+  .mini-btn.size{background:var(--lime);font-size:9px;font-family:'JetBrains Mono',monospace;font-weight:800;}
+
+  /* ---------- edit modal ---------- */
+  .edit-overlay{position:fixed;inset:0;background:rgba(20,17,18,0.78);z-index:20;display:none;align-items:flex-end;justify-content:center;}
+  .edit-overlay.show{display:flex;}
+  .edit-sheet{
+    width:100%;max-width:460px;background:var(--cream);border:var(--border-w) solid var(--ink);border-bottom:none;
+    padding:18px 18px 24px;animation:sheetUp .25s ease;
+  }
+  @keyframes sheetUp{from{transform:translateY(30px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+  .edit-sheet h2{font-size:15px;font-weight:800;margin:0 0 12px;}
+  .edit-canvas-wrap{
+    width:100%;aspect-ratio:1/1;border:var(--border-w) solid var(--ink);overflow:hidden;
+    box-shadow:5px 5px 0 var(--ink);margin-bottom:16px;background:var(--ink);touch-action:none;
+  }
+  .edit-canvas-wrap canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none;}
+  .edit-hint{font-family:'JetBrains Mono',monospace;font-size:10px;color:#8a8188;text-align:center;margin:-10px 0 16px;font-weight:600;}
+  .zoom-row{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .zoom-row span{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;flex-shrink:0;}
+  .zoom-row input[type=range]{flex:1;accent-color:var(--blue);height:22px;}
+  .edit-btns{display:flex;gap:8px;}
+  .edit-btn{
+    flex:1;padding:12px;border:2.5px solid var(--ink);background:var(--white);font-weight:700;font-size:12px;
+    cursor:pointer;font-family:'Space Grotesk';
+  }
+  .edit-btn.primary{background:var(--pink);color:var(--white);}
+  .edit-btn:active{transform:translate(1px,1px);}
 
   .opt-block{margin-top:16px;}
   .stepper{display:flex;align-items:center;gap:10px;}
@@ -187,6 +215,14 @@
     <div class="thumb-list" id="thumbList"></div>
 
     <div class="opt-block">
+      <div class="field-label">Tata Letak</div>
+      <div class="tab-row" id="layoutRow">
+        <div class="tab active" data-layout="grid">Grid Rata</div>
+        <div class="tab" data-layout="header">Header Besar + Grid</div>
+      </div>
+    </div>
+
+    <div class="opt-block">
       <div class="field-label">Jumlah Kolom</div>
       <div class="stepper">
         <button class="step-btn" id="colMinus">−</button>
@@ -198,9 +234,19 @@
     <div class="opt-block">
       <div class="field-label">Jarak Antar Foto</div>
       <div class="tab-row" id="gapRow">
-        <div class="tab" data-gap="0">Tanpa Jarak</div>
-        <div class="tab active" data-gap="8">Tipis</div>
+        <div class="tab active" data-gap="0">Tanpa Jarak</div>
+        <div class="tab" data-gap="8">Tipis</div>
         <div class="tab" data-gap="20">Lebar</div>
+      </div>
+    </div>
+
+    <div class="opt-block">
+      <div class="field-label">Border Foto</div>
+      <div class="tab-row" id="borderRow">
+        <div class="tab" data-border="none">Tanpa Border</div>
+        <div class="tab active" data-border="#ffcc33">Kuning</div>
+        <div class="tab" data-border="#ff8a3d">Oranye</div>
+        <div class="tab" data-border="#ffffff">Putih</div>
       </div>
     </div>
 
@@ -225,10 +271,31 @@
 
 </div>
 
+<div class="edit-overlay" id="editOverlay">
+  <div class="edit-sheet">
+    <h2>Potong & Perbesar Foto</h2>
+    <div class="edit-canvas-wrap">
+      <canvas id="editCanvas" width="600" height="600"></canvas>
+    </div>
+    <div class="edit-hint">Geser foto buat atur posisi, pakai slider buat zoom</div>
+    <div class="zoom-row">
+      <span>ZOOM</span>
+      <input type="range" id="zoomSlider" min="1" max="3" step="0.02" value="1">
+    </div>
+    <div class="edit-btns">
+      <button class="edit-btn" id="resetEditBtn">Reset</button>
+      <button class="edit-btn" id="cancelEditBtn">Batal</button>
+      <button class="edit-btn primary" id="saveEditBtn">Simpan</button>
+    </div>
+  </div>
+</div>
+
 <script>
 let photos = []; // {file, url, id}
 let colCount = 3;
-let gap = 8;
+let gap = 0;
+let layoutMode = 'grid'; // 'grid' | 'header'
+let borderColor = '#ffcc33';
 
 const fileInput = document.getElementById('fileInput');
 const dropzone = document.getElementById('dropzone');
@@ -252,13 +319,25 @@ dropzone.addEventListener('drop', (e)=>{
   if(e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
 });
 
-function addFiles(fileList){
-  Array.from(fileList).forEach(file=>{
-    if(!file.type.startsWith('image/')) return;
-    const url = URL.createObjectURL(file);
-    photos.push({ file, url, id: Date.now()+Math.random() });
+function loadImage(url){
+  return new Promise((resolve, reject)=>{
+    const img = new Image();
+    img.onload = ()=> resolve(img);
+    img.onerror = reject;
+    img.src = url;
   });
-  renderThumbs();
+}
+
+async function addFiles(fileList){
+  const files = Array.from(fileList).filter(f=>f.type.startsWith('image/'));
+  for(const file of files){
+    const url = URL.createObjectURL(file);
+    try{
+      const img = await loadImage(url);
+      photos.push({ file, url, img, id: Date.now()+Math.random(), zoom:1, offsetX:0.5, offsetY:0.5, size:'1' });
+      renderThumbs();
+    }catch(err){ /* skip broken file */ }
+  }
 }
 
 function renderThumbs(){
@@ -271,6 +350,8 @@ function renderThumbs(){
       <img src="${p.url}" alt="">
       <div class="thumb-name">${p.file.name}</div>
       <div class="thumb-actions">
+        <div class="mini-btn edit" data-act="edit" data-i="${i}">✎</div>
+        <div class="mini-btn size" data-act="size" data-i="${i}">${p.size==='2' ? 'L' : 'S'}</div>
         <div class="mini-btn" data-act="up" data-i="${i}">↑</div>
         <div class="mini-btn" data-act="down" data-i="${i}">↓</div>
         <div class="mini-btn del" data-act="del" data-i="${i}">✕</div>
@@ -289,10 +370,11 @@ thumbList.addEventListener('click', (e)=>{
   const btn = e.target.closest('.mini-btn'); if(!btn) return;
   const i = parseInt(btn.dataset.i);
   const act = btn.dataset.act;
-  if(act === 'del'){ photos.splice(i,1); }
-  else if(act === 'up' && i > 0){ [photos[i-1],photos[i]] = [photos[i],photos[i-1]]; }
-  else if(act === 'down' && i < photos.length-1){ [photos[i+1],photos[i]] = [photos[i],photos[i+1]]; }
-  renderThumbs();
+  if(act === 'del'){ photos.splice(i,1); renderThumbs(); }
+  else if(act === 'up' && i > 0){ [photos[i-1],photos[i]] = [photos[i],photos[i-1]]; renderThumbs(); }
+  else if(act === 'down' && i < photos.length-1){ [photos[i+1],photos[i]] = [photos[i],photos[i+1]]; renderThumbs(); }
+  else if(act === 'size'){ photos[i].size = photos[i].size === '2' ? '1' : '2'; renderThumbs(); }
+  else if(act === 'edit'){ openEditor(photos[i]); }
 });
 
 document.getElementById('colMinus').addEventListener('click', ()=>{
@@ -311,13 +393,120 @@ document.getElementById('gapRow').addEventListener('click', (e)=>{
   gap = parseInt(opt.dataset.gap);
 });
 
-function loadImage(url){
-  return new Promise((resolve, reject)=>{
-    const img = new Image();
-    img.onload = ()=> resolve(img);
-    img.onerror = reject;
-    img.src = url;
+document.getElementById('layoutRow').addEventListener('click', (e)=>{
+  const opt = e.target.closest('.tab'); if(!opt) return;
+  document.querySelectorAll('#layoutRow .tab').forEach(o=>o.classList.remove('active'));
+  opt.classList.add('active');
+  layoutMode = opt.dataset.layout;
+});
+
+document.getElementById('borderRow').addEventListener('click', (e)=>{
+  const opt = e.target.closest('.tab'); if(!opt) return;
+  document.querySelectorAll('#borderRow .tab').forEach(o=>o.classList.remove('active'));
+  opt.classList.add('active');
+  borderColor = opt.dataset.border;
+});
+
+// ---------- crop / zoom editor ----------
+const editOverlay = document.getElementById('editOverlay');
+const editCanvas = document.getElementById('editCanvas');
+const editCtx = editCanvas.getContext('2d');
+const zoomSlider = document.getElementById('zoomSlider');
+let editingPhoto = null;
+let editState = { zoom:1, offsetX:0.5, offsetY:0.5 };
+let dragState = null;
+
+function openEditor(photo){
+  editingPhoto = photo;
+  editState = { zoom: photo.zoom, offsetX: photo.offsetX, offsetY: photo.offsetY };
+  zoomSlider.value = photo.zoom;
+  renderEditCanvas();
+  editOverlay.classList.add('show');
+}
+
+function renderEditCanvas(){
+  const img = editingPhoto.img;
+  const w = editCanvas.width, h = editCanvas.height;
+  editCtx.clearRect(0,0,w,h);
+  editCtx.fillStyle = '#141112';
+  editCtx.fillRect(0,0,w,h);
+  const scale = Math.max(w/img.width, h/img.height) * editState.zoom;
+  const sw = w/scale, sh = h/scale;
+  let sx = editState.offsetX*img.width - sw/2;
+  let sy = editState.offsetY*img.height - sh/2;
+  sx = Math.max(0, Math.min(img.width - sw, sx));
+  sy = Math.max(0, Math.min(img.height - sh, sy));
+  editCtx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+}
+
+function editPointerPos(e){
+  return e.touches ? {x:e.touches[0].clientX, y:e.touches[0].clientY} : {x:e.clientX, y:e.clientY};
+}
+editCanvas.addEventListener('pointerdown', (e)=>{
+  dragState = { start: editPointerPos(e), offsetX: editState.offsetX, offsetY: editState.offsetY };
+  editCanvas.setPointerCapture(e.pointerId);
+});
+editCanvas.addEventListener('pointermove', (e)=>{
+  if(!dragState) return;
+  const img = editingPhoto.img;
+  const w = editCanvas.width, h = editCanvas.height;
+  const scale = Math.max(w/img.width, h/img.height) * editState.zoom;
+  const pos = editPointerPos(e);
+  const dx = (pos.x - dragState.start.x) * (w/editCanvas.clientWidth) / scale;
+  const dy = (pos.y - dragState.start.y) * (h/editCanvas.clientHeight) / scale;
+  let nx = dragState.offsetX - dx/img.width;
+  let ny = dragState.offsetY - dy/img.height;
+  editState.offsetX = Math.max(0, Math.min(1, nx));
+  editState.offsetY = Math.max(0, Math.min(1, ny));
+  renderEditCanvas();
+});
+window.addEventListener('pointerup', ()=>{ dragState = null; });
+
+zoomSlider.addEventListener('input', ()=>{
+  editState.zoom = parseFloat(zoomSlider.value);
+  renderEditCanvas();
+});
+
+document.getElementById('resetEditBtn').addEventListener('click', ()=>{
+  editState = { zoom:1, offsetX:0.5, offsetY:0.5 };
+  zoomSlider.value = 1;
+  renderEditCanvas();
+});
+document.getElementById('cancelEditBtn').addEventListener('click', ()=>{
+  editOverlay.classList.remove('show');
+});
+document.getElementById('saveEditBtn').addEventListener('click', ()=>{
+  editingPhoto.zoom = editState.zoom;
+  editingPhoto.offsetX = editState.offsetX;
+  editingPhoto.offsetY = editState.offsetY;
+  editOverlay.classList.remove('show');
+});
+
+// ---------- grid packing (handles mixed small/large sizes) ----------
+function packGrid(items, cols){
+  const occ = [];
+  function ensureRow(r){ while(occ.length <= r) occ.push(new Array(cols).fill(false)); }
+  function canPlace(r,c,span){
+    if(c+span > cols) return false;
+    ensureRow(r+span-1);
+    for(let rr=r; rr<r+span; rr++) for(let cc=c; cc<c+span; cc++) if(occ[rr][cc]) return false;
+    return true;
+  }
+  function place(r,c,span){ for(let rr=r; rr<r+span; rr++) for(let cc=c; cc<c+span; cc++) occ[rr][cc] = true; }
+
+  const placements = [];
+  items.forEach(photo=>{
+    const span = photo.size === '2' ? Math.min(2, cols) : 1;
+    let r = 0, placed = false, guard = 0;
+    while(!placed && guard < 2000){
+      ensureRow(r);
+      for(let c=0; c<=cols-span; c++){
+        if(canPlace(r,c,span)){ place(r,c,span); placements.push({photo, row:r, col:c, span}); placed = true; break; }
+      }
+      r++; guard++;
+    }
   });
+  return { placements, totalRows: occ.length };
 }
 
 goBtn.addEventListener('click', async ()=>{
@@ -326,34 +515,80 @@ goBtn.addEventListener('click', async ()=>{
   statusLine.innerHTML = '<span class="status-dot"></span>Menyusun gambar…';
 
   try{
-    const imgs = await Promise.all(photos.map(p=>loadImage(p.url)));
-    const cols = Math.min(colCount, photos.length);
-    const rows = Math.ceil(photos.length / cols);
-    const cellSize = 480;
-
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d');
-    canvas.width = cols * cellSize + (cols+1) * gap;
-    canvas.height = rows * cellSize + (rows+1) * gap;
+    const cellSize = 340;
+    const bw = borderColor === 'none' ? 0 : 3;
 
-    ctx.fillStyle = '#141112';
-    ctx.fillRect(0,0,canvas.width,canvas.height);
+    function drawBorderedImage(photo, x, y, cw, ch){
+      const img = photo.img;
+      const scale = Math.max(cw / img.width, ch / img.height) * (photo.zoom || 1);
+      const sw = cw / scale;
+      const sh = ch / scale;
+      let sx = (photo.offsetX ?? 0.5) * img.width - sw / 2;
+      let sy = (photo.offsetY ?? 0.5) * img.height - sh / 2;
+      sx = Math.max(0, Math.min(img.width - sw, sx));
+      sy = Math.max(0, Math.min(img.height - sh, sy));
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, cw, ch);
+      if(bw > 0){
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = bw;
+        ctx.strokeRect(x + bw/2, y + bw/2, cw - bw, ch - bw);
+      }
+    }
 
-    imgs.forEach((img, i)=>{
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const x = gap + col * (cellSize + gap);
-      const y = gap + row * (cellSize + gap);
+    function drawGrid(items, top, cols){
+      const { placements, totalRows } = packGrid(items, cols);
+      placements.forEach(({photo, row, col, span})=>{
+        const x = gap + col * (cellSize + gap);
+        const y = top + row * (cellSize + gap);
+        const size = span * cellSize + (span - 1) * gap;
+        drawBorderedImage(photo, x, y, size, size);
+      });
+      return totalRows;
+    }
 
-      // cover-fit crop
-      const scale = Math.max(cellSize / img.width, cellSize / img.height);
-      const sw = cellSize / scale;
-      const sh = cellSize / scale;
-      const sx = (img.width - sw) / 2;
-      const sy = (img.height - sh) / 2;
+    if(layoutMode === 'header' && photos.length > 1){
+      const headerPhoto = photos[0];
+      const gridPhotos = photos.slice(1);
+      const cols = Math.min(colCount, gridPhotos.length);
+      const canvasWidth = cols * cellSize + (cols+1) * gap;
 
-      ctx.drawImage(img, sx, sy, sw, sh, x, y, cellSize, cellSize);
-    });
+      const hImg = headerPhoto.img;
+      const headerHeight = Math.round((hImg.height / hImg.width) * (canvasWidth - 2*gap));
+
+      // pre-measure grid rows
+      const { totalRows } = packGrid(gridPhotos, cols);
+      const gridHeight = totalRows * cellSize + (totalRows+1) * gap;
+
+      canvas.width = canvasWidth;
+      canvas.height = gap + headerHeight + gap + gridHeight;
+
+      ctx.fillStyle = '#141112';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      // header: full width, no crop offset applied (always shown whole)
+      const headerScale = (canvasWidth - 2*gap) / hImg.width;
+      ctx.drawImage(hImg, gap, gap, canvasWidth - 2*gap, headerHeight);
+      if(bw > 0){
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = bw;
+        ctx.strokeRect(gap + bw/2, gap + bw/2, (canvasWidth-2*gap) - bw, headerHeight - bw);
+      }
+
+      drawGrid(gridPhotos, gap + headerHeight + gap, cols);
+
+    }else{
+      const cols = Math.min(colCount, photos.length);
+      const { totalRows } = packGrid(photos, cols);
+      canvas.width = cols * cellSize + (cols+1) * gap;
+      canvas.height = totalRows * cellSize + (totalRows+1) * gap;
+
+      ctx.fillStyle = '#141112';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      drawGrid(photos, gap, cols);
+    }
 
     previewCard.classList.add('show');
     statusLine.innerHTML = '<span class="status-dot ok"></span>Gambar siap diunduh.';
